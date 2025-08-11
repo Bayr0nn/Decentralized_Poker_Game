@@ -1,0 +1,15 @@
+{
+  "name": "blockchain-poker",
+  "version": "1.0.0",
+  "description": "Poker game using blockchain and smart contracts",
+  "main": "truffle-config.js",
+  "scripts": {
+    "test": "truffle test",
+    "migrate": "truffle migrate"
+  },
+  "dependencies": {
+    "@truffle/hdwallet-provider": "^2.0.0",
+    "truffle": "^5.5.0",
+    "web3": "^1.7.0"
+  }
+}

@@ -1,0 +1,72 @@
+@startuml architecture
+!theme plains
+skinparam classFontSize 14
+skinparam packageFontSize 16
+skinparam backgroundColor white
+skinparam classBackgroundColor lightblue
+skinparam packageBackgroundColor lightyellow
+skinparam noteBackgroundColor lightgreen
+
+title Poker Game Architecture
+
+package "Blockchain Network\n<<Hyperledger Besu>>" as blockchain #lightblue {
+  class "PokerToken\n<<Solidity>>" as PokerToken #azure {
+    +ERC20 Token structure
+  }
+  
+  class "PokerHandEvaluator\n<<Solidity>>" as PokerHandEvaluator #azure {
+    +Hand ranking logic
+    +Winner determination
+  }
+  
+  class "GameManager\n<<Solidity>>" as GameManager #lightcyan {
+    +Game state management
+    +Betting rounds
+    +Phase transitions
+    +Event emission
+  }
+  
+  class "ContractRegistry\n<<Solidity>>" as ContractRegistry #azure {
+    +Service discovery
+    +Contract addresses
+  }
+}
+
+package "SGX Trusted Execution\n<<Intel SGX>>" as sgx #lightgreen {
+  class "EnclaveWrapper\n<<C>>" as EnclaveWrapper #palegreen {
+    +ctypes interface
+    +Python binding
+    +Enclave communication
+  }
+  
+  class "Enclave\n<<C++>>" as Enclave #lightgreen {
+    +RSA-3072 key generation
+    +AES-256-GCM encryption
+    +Fisher-Yates card shuffling
+    +Remote attestation
+    +Hardware RNG
+  }
+}
+
+package "Player Application\n<<Python>>" as app #lightyellow {
+  class "PlayerInterface\n<<Python>>" as PlayerInterface #wheat {
+    +Web3.py integration
+    +Game state display
+    +Action handling
+  }
+}
+
+' Relations avec mise en page améliorée
+PokerToken -down-> GameManager : Used for bets\n<<Blockchain calls>>
+PokerHandEvaluator -down-> GameManager : Hand evaluation\n<<Smart contract>>
+ContractRegistry -down-> GameManager : Contract discovery\n<<Registry lookup>>
+
+PlayerInterface -down-> GameManager : Game interactions\n<<Web3 transactions>>
+PlayerInterface -down-> EnclaveWrapper : SGX operations\n<<ctypes calls>>
+EnclaveWrapper -down-> Enclave : Trusted execution\n<<SGX interface>>
+
+' Disposition améliorée
+blockchain -[hidden]right- app
+app -[hidden]down- sgx
+
+@enduml

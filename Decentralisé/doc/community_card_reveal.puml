@@ -1,0 +1,52 @@
+@startuml community_card_reveal
+actor Player1
+actor Player2
+actor Player3
+
+participant "SGX Enclave\n(Player1)" as SGX1
+participant "SGX Enclave\n(Player2)" as SGX2
+participant "SGX Enclave\n(Player3)" as SGX3
+participant "GameManager\nSmart Contract" as GM
+
+== Phase: Flop Revelation ==
+
+group 1. Signature de préparation (ReadySignature)
+    Player1 -> SGX1 : ew_sign_flop_ready()
+    SGX1 --> Player1 : signature1
+
+    Player2 -> SGX2 : ew_sign_flop_ready()
+    SGX2 --> Player2 : signature2
+
+    Player3 -> SGX3 : ew_sign_flop_ready()
+    SGX3 --> Player3 : signature3
+
+    Player1 -> GM : postReadySignature(Flop, signature1)
+    Player2 -> GM : postReadySignature(Flop, signature2)
+    Player3 -> GM : postReadySignature(Flop, signature3)
+end
+
+group 2. Collecte et vérification des signatures
+    GM -> GM : Vérifie que toutes les signatures sont reçues
+end
+
+group 3. Révélation du flop (consensus)
+    Player1 -> SGX1 : ew_get_flop_if_authorized([signature1, signature2, signature3])
+    SGX1 --> Player1 : flop_cards
+
+    Player2 -> SGX2 : ew_get_flop_if_authorized([signature1, signature2, signature3])
+    SGX2 --> Player2 : flop_cards
+
+    Player3 -> SGX3 : ew_get_flop_if_authorized([signature1, signature2, signature3])
+    SGX3 --> Player3 : flop_cards
+end
+
+group 4. Publication sur la blockchain
+    Player1 -> GM : postRevealedCard(flop_cards)
+    Player2 -> GM : postRevealedCard(flop_cards)
+    Player3 -> GM : postRevealedCard(flop_cards)
+end
+
+GM -> GM : Vérifie la cohérence des cartes révélées
+GM -> All : phaseCardsRevealed[Flop] = true
+
+@enduml

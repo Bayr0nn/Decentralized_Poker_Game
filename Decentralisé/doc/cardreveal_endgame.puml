@@ -1,0 +1,38 @@
+@startuml cardreveal_endgame
+
+actor Player1
+actor Player2
+actor Player3
+
+participant "SGX Enclave\n(Player1)" as SGX1
+participant "SGX Enclave\n(Player2)" as SGX2
+participant "SGX Enclave\n(Player3)" as SGX3
+participant "GameManager\nSmart Contract" as GM
+
+== Phase: Showdown (Endgame Card Reveal) ==
+
+group 1. Récupération des hash1 (dans SGX)
+    Player1 -> SGX1 : Récupère hash1_1, hash1_2 pour ses 2 cartes
+    Player2 -> SGX2 : Récupère hash1_1, hash1_2 pour ses 2 cartes
+    Player3 -> SGX3 : Récupère hash1_1, hash1_2 pour ses 2 cartes
+end
+
+group 2. Révélation des mains et hash1
+    Player1 -> GM : revealHandWithHashes([card1, card2], [hash1_1, hash1_2])
+    Player2 -> GM : revealHandWithHashes([card1, card2], [hash1_1, hash1_2])
+    Player3 -> GM : revealHandWithHashes([card1, card2], [hash1_1, hash1_2])
+end
+
+group 3. Vérification par le smart contract
+    GM -> GM : Pour chaque carte révélée :
+    GM -> GM :   hash2 = sha256(hash1, card)
+    GM -> GM :   Vérifie que hash2 ∈ hash2List (postée à la phase 3)
+    GM -> GM :   Si OK, main acceptée
+end
+
+group 4. Détermination du gagnant
+    GM -> GM : Compare les mains révélées
+    GM -> All : Émet l'événement WinnerDeclared(winner, amount)
+end
+
+@enduml

@@ -1,0 +1,94 @@
+@startuml initialization_sequence
+' Poker Game Initialization Sequence Diagram
+
+!define FONTSIZESMALL 14
+!define FONTSIZENORMAL 16
+!define FONTSIZEBIG 18
+
+skinparam defaultFontSize 16
+skinparam actorFontSize 18
+skinparam participantFontSize 18
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 200
+skinparam wrapWidth 300
+skinparam minClassWidth 120
+skinparam sequenceArrowFontSize 14
+skinparam sequenceBoxBorderColor black
+skinparam sequenceLifeLineBorderColor black
+skinparam sequenceParticipantBorderColor black
+
+actor Player
+participant "PlayerInterface" as App
+participant "GameManager" as GM
+participant "EnclaveWrapper" as EW
+participant "Enclave" as Enclave
+participant "PokerToken" as Token
+participant "ContractRegistry" as Registry
+
+== **GAME INITIALIZATION** ==
+Player -> App : openGameOrJoin()
+App -> Registry : getContractAddresses()
+Registry --> App : contractAddresses
+App -> GM : joinGame()
+GM --> App : receipt = 1
+App -> GM : startGame()
+GM --> App : receipt = 1
+App -> Token : approveTokens()
+Token --> App : receipt = 1
+App -> GM : addChips()
+GM --> App : receipt = 1
+App -> EW : ew_init_enclave()
+EW -> Enclave : sgx_create_enclave()
+Enclave --> EW : SGX_SUCCESS
+EW --> App : SGX_SUCCESS
+
+== **PHASE 1: KEY GENERATION & ATTESTATION** ==
+
+App -> EW : ew_generate_keypair_and_attestation(my_index, total_players)
+EW -> Enclave : ecall_generate_keypair_and_attestation(my_index, total_players)
+Enclave --> EW : publicKey, publicKeyHash, attestation
+EW --> App : publicKey, publicKeyHash, attestation
+App -> GM : postPublicKeyAndAttestation(publicKey, attestation, publicKeyHash)
+GM --> App : receipt = 1
+
+== **PHASE 2: VERIFICATION & ENCRYPTION** ==
+
+loop Wait for all keys to be generated
+    App -> GM : areAllKeysGenerated()
+    GM --> App : bool
+end
+
+loop For each other player
+    App -> GM : getOtherPlayerKeyAt()
+    GM --> App : pubkey, attestation, player_indices
+    App -> GM : getPlayerPubkeyHash()
+    GM --> App : expected_hash
+end
+
+App -> EW : ew_verify_and_encrypt_for_all_players(other_pubkeys, other_attestations, other_pubkey_hashes, other_player_indices)
+EW -> Enclave : ecall_verify_and_encrypt_for_all_players(other_pubkeys, other_attestations, other_pubkey_hashes, other_player_indices)
+Enclave --> EW : encryptedRandoms, validationSignature
+EW --> App : encryptedRandoms, validationSignature
+App -> GM : postCiphertextsAndValidation(encryptedRandoms, validationSignature)
+GM --> App : receipt = 1
+
+== **PHASE 3: DECRYPTION & DECK SHUFFLING** ==
+
+loop Wait for all encryptions to be done
+    App -> GM : areAllEncryptionsDone()
+    GM --> App : bool
+end
+
+App -> GM : getAllCiphertextsForPlayer(address)
+GM --> App : ciphertexts
+App -> GM : getAllValidationSignatures()
+GM --> App : validationSignatures
+App -> EW : ew_decrypt_and_shuffle(encryptedRandoms, validationSignature)
+EW -> Enclave : ecall_decrypt_and_shuffle(encryptedRandoms, validationSignature)
+Enclave --> EW : playerCards, hash1, hash2List
+EW --> App : playerCards, hash1, hash2List
+App -> GM : postHash2List(hash2List)
+GM --> App : receipt = 1
+App -> Player : print(playerCards)
+
+@enduml

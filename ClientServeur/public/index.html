@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poker Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        #actionArea, #gameArea, #startBtn {
+            margin-top: 15px;
+        }
+
+        #messages {
+            margin-top: 20px;
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Poker Game</h1>
+
+    <div id="joinContainer">
+        <label for="name">Nom du joueur :</label>
+        <input type="text" id="name" placeholder="Ton nom">
+        <button id="joinBtn">Rejoindre la partie</button>
+    </div>
+
+    <div id="playerNameDisplay" style="display:none;">
+        <strong>Nom du joueur :</strong> <span id="playerName"></span>
+    </div>
+
+    <div id="players"></div>
+    <div id="readyPlayers"></div>
+
+    <button id="startBtn" style="display:none;">Je suis prêt</button>
+
+    <div id="playerHand"></div>
+    <div id="gameArea" style="display:none;">
+        <div id="potDisplay"></div>
+        <div id="playerStats"></div> <!-- Nouveau conteneur pour les statistiques des joueurs -->
+        <div id="community"></div>
+    </div>
+
+    <div id="actionArea" style="display:none;">
+        <button onclick="sendAction('fold')">Se coucher</button>
+        <button onclick="sendAction('call')">Suivre</button>
+        <button onclick="sendAction('check')">Check</button>
+        <input type="number" id="betAmount" placeholder="Miser">
+        <button onclick="sendAction('bet')">Miser</button>
+    </div>
+
+    <div id="messages"></div>
+
+    <script>
+        const socket = new WebSocket('ws://localhost:8080');
+
+        socket.onopen = () => console.log('✅ Connexion WebSocket ouverte');
+
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            console.log('Message reçu du serveur :', data); // Ajout pour débogage
+
+            if (data.message) {
+                document.getElementById('messages').innerText = data.message;
+            }
+
+            if (data.error) {
+                // Afficher le message d'erreur sans masquer les boutons
+                alert(data.error);
+                return;
+            }
+
+            if (data.action === 'yourTurn') {
+                // Afficher la zone d'action uniquement si c'est le tour du joueur
+                document.getElementById('actionArea').style.display = 'block';
+            } else {
+                // Masquer la zone d'action si ce n'est pas le tour du joueur
+                document.getElementById('actionArea').style.display = 'none';
+            }
+
+            if (data.message && data.message.includes("La partie commence")) {
+                document.getElementById('gameArea').style.display = 'block';
+            }
+            if (data.players) {
+                // Mettre à jour les informations des joueurs
+                const statsInfo = data.players.map(p => 
+                    `${p.name} - Jetons : ${p.chips}, Mise totale : ${p.betTot}, Mise phase : ${p.betTurn}, Mise tour : ${p.bet}`
+                ).join('<br>');
+                document.getElementById('playerStats').innerHTML = `📊 Statistiques des joueurs :<br>${statsInfo}`;
+            }
+            if (data.pot !== undefined) {
+                document.getElementById('potDisplay').innerText = `💰 Pot total : ${data.pot}`;
+            }
+            if (data.readyPlayers) {
+                document.getElementById('readyPlayers').innerText = `✅ Joueurs prêts : ${data.readyPlayers}`;
+            }
+            if (data.cards) {
+                document.getElementById('playerHand').innerText = `🃏 Vos cartes : ${data.cards}`;
+            }
+            if (data.community) {
+                document.getElementById('community').innerText = `🌍 Cartes sur la table : ${data.community}`;
+            }
+            if (data.showStartButton) {
+                document.getElementById('startBtn').style.display = 'block';
+            }
+        };
+
+        document.getElementById('joinBtn').addEventListener('click', () => {
+            const playerName = document.getElementById('name').value.trim();
+            if (playerName) {
+                // Envoyer le nom du joueur au serveur
+                socket.send(JSON.stringify({ type: 'join', name: playerName }));
+
+                // Masquer le conteneur du formulaire de saisie
+                document.getElementById('joinContainer').style.display = 'none';
+
+                // Afficher le nom du joueur
+                document.getElementById('playerName').innerText = playerName;
+                document.getElementById('playerNameDisplay').style.display = 'block';
+            } else {
+                alert('Merci d\'entrer ton nom avant de rejoindre.');
+            }
+        });
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            socket.send(JSON.stringify({ type: 'ready' }));
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('startBtn').innerText = "En attente des autres joueurs...";
+        });
+
+        function sendAction(action) {
+            let amount = 0;
+            if (action === 'bet') {
+                amount = parseInt(document.getElementById('betAmount').value);
+                if (isNaN(amount) || amount <= 0) {
+                    alert('Veuillez entrer un montant valide');
+                    return;
+                }
+            }
+
+            // Envoyer l'action au serveur
+            socket.send(JSON.stringify({ type: 'action', action, amount }));
+
+            // Ne pas masquer la zone d'action immédiatement
+            // Attendre une confirmation ou un message d'erreur du serveur
+        }
+
+        function handlePlayerAction(ws, action, amount = 0) {
+            const player = this.players.find(p => p.ws === ws);
+            if (this.activePlayers[this.currentPlayerIndex] !== player) {
+                player.send({
+                    error: "Ce n'est pas ton tour !",
+                    hideActions: true // indique au client de masquer les boutons
+                });
+                return;
+            }
+
+            if (action === 'fold') {
+                // Se coucher
+                this.activePlayers = this.activePlayers.filter(p => p !== player);
+                this.broadcast(`${player.name} se couche.`);
+            } else if (action === 'bet') {
+                // Miser
+                if (!this.handleBet(player, amount)) return;
+            } else if (action === 'call') {
+                const highestBet = this.getHighestBet();
+                const callAmount = highestBet - (player.currentBet || 0);
+
+                if (callAmount <= 0) {
+                    player.send({ error: "Tu ne peux pas suivre car il n'y a pas de mise en cours." });
+                    return;
+                }
+
+                if (callAmount > player.chips) {
+                    player.send({ error: "Tu n'as pas assez de jetons pour suivre." });
+                    return;
+                }
+
+                player.chips -= callAmount;
+                this.pot += callAmount;
+                player.currentBet += callAmount;
+
+                this.broadcast(`${player.name} suit avec ${callAmount}.`);
+                this.broadcastPlayers();
+            } else if (action === 'check') {
+                const highestBet = this.getHighestBet();
+                if ((player.currentBet || 0) < highestBet) {
+                    player.send({ error: "Tu ne peux pas checker car il y a une mise en cours.", action: 'yourTurn' });
+                    return;
+                }
+
+                this.broadcast(`${player.name} check.`);
+            }
+
+            if (this.activePlayers.length === 1) {
+                this.endRound(this.activePlayers[0]);
+                return;
+            }
+
+            this.nextTurnOrStage();
+        }
+
+        function promptPlayerAction() {
+            const current = this.activePlayers[this.currentPlayerIndex];
+            this.broadcast(`Au tour de ${current.name}`);
+            current.send({ action: 'yourTurn', pot: this.pot, chips: current.chips });
+        }
+    </script>
+</body>
+
+</html>
