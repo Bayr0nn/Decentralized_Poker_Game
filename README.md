@@ -2,7 +2,7 @@
 
 *Master's Thesis Implementation - UMONS (University of Mons)*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/legalcode)
 [![Node.js](https://img.shields.io/badge/Node.js-14+-green.svg)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://python.org/)
 [![Intel SGX](https://img.shields.io/badge/Intel-SGX-blue.svg)](https://www.intel.com/content/www/us/en/developer/tools/software-guard-extensions/overview.html)
@@ -117,7 +117,7 @@ The report is available here : [📄Report](./Master_Thesis_Report.pdf)
 
 ## 📄 License & Citation
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Creative Commons Attribution-NonCommercial 4.0 International License - see the [LICENSE](LICENSE) file for details.
 
 ### Academic Citation
 ```bibtex
